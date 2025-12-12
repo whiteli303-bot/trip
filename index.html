@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>極光之旅 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'ice-bg': '#F0F9FF',
+                        'deep-blue': '#0C4A6E',
+                        'aurora': '#FCD34D',
+                        'flight-bg': '#1E293B',
+                        'danger': '#EF4444'
+                    },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                        'float': '0 10px 15px -3px rgba(12, 74, 110, 0.2)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #E0F2FE; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; margin: 0; user-select: none; }
+        .app-container { max-width: 480px; margin: 0 auto; background-color: #F8FAFC; min-height: 100vh; position: relative; padding-bottom: 90px; box-shadow: 0 0 25px rgba(0,0,0,0.1); }
+        
+        /* 頁首設計 */
+        .header-area {
+            height: 250px;
+            background-color: #BAE6FD;
+            background-image: url('header-banner.jpg');
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+        
+        /* 圓弧銜接 */
+        .content-area {
+            margin-top: -30px;
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            background-color: #F8FAFC;
+            position: relative;
+            z-index: 10;
+            padding: 24px 20px;
+            min-height: 600px;
+        }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        
+        /* 浮動 Tab 按鈕 */
+        .tab-bar {
+            position: absolute; bottom: 40px; right: 10px;
+            display: flex; gap: 8px; z-index: 20;
+            overflow-x: auto; max-width: 100%; padding-right: 10px;
+        }
+        .tab-btn {
+            width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px;
+            background: rgba(255,255,255,0.9); backdrop-filter: blur(4px);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 9px; color: #64748B; border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: #0C4A6E; color: #FCD34D; transform: translateY(-4px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+        .dragging { opacity: 0.5; border: 2px dashed #0C4A6E; }
+        
+        /* Modal 動畫 */
+        .modal-enter-active, .modal-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+        .modal-enter-from, .modal-leave-to { opacity: 0; transform: translateY(20px); }
+    </style>
+</head>
+<body>
+
+<div id="app" class="app-container">
+    
+    <div class="header-area">
+        <div class="tab-bar hide-scroll">
+            <button v-for="tab in tabs" :key="tab.id" @click="currentTab = tab.id"
+                :class="['tab-btn', currentTab === tab.id ? 'active' : '']">
+                <span class="iconify text-xl mb-0.5" :data-icon="tab.icon"></span>
+                <span class="font-bold">{{ tab.name }}</span>
+            </button>
+        </div>
+    </div>
+
+    <main class="content-area">
+
+        <div v-if="currentTab === 'itinerary'">
+            <div class="bg-gradient-to-r from-deep-blue to-sky-600 rounded-2xl p-4 text-white shadow-lg mb-6 flex justify-between items-center relative overflow-hidden">
+                <span class="iconify absolute -right-4 -bottom-4 text-8xl text-white opacity-10" data-icon="wi:snow"></span>
+                <div>
+                    <div class="flex items-center opacity-90 text-xs mb-1 font-bold tracking-wider">
+                        <span class="iconify mr-1" data-icon="mdi:map-marker"></span> {{ weather.location }}
+                    </div>
+                    <div class="text-3xl font-bold">{{ weather.temp }}°C <span class="text-xs font-normal opacity-80 ml-2">體感 {{ weather.feels }}°C</span></div>
+                </div>
+                <div class="text-right z-10">
+                    <span class="iconify text-4xl mb-1" :data-icon="weather.icon"></span>
+                    <div class="text-[10px] bg-white/20 px-2 py-1 rounded font-bold">{{ weather.wear }}</div>
+                </div>
+            </div>
+
+            <div class="flex overflow-x-auto gap-3 pb-2 mb-6 hide-scroll">
+                <div v-for="(d, idx) in dateRange" :key="idx" @click="selectedDateIdx = idx"
+                    :class="['flex-shrink-0 w-16 h-20 rounded-xl flex flex-col items-center justify-center border transition-all cursor-pointer select-none', 
+                    selectedDateIdx === idx ? 'bg-deep-blue text-aurora border-deep-blue shadow-lg scale-105' : 'bg-white border-transparent shadow-sm text-gray-400']">
+                    <span class="text-[10px] font-bold uppercase">{{ d.week }}</span>
+                    <span class="text-2xl font-bold">{{ d.day }}</span>
+                    <span class="text-[10px]">{{ d.month }}/{{ d.year }}</span>
+                </div>
+            </div>
+
+            <div class="space-y-0 relative">
+                <div class="pl-8 pb-3 relative">
+                    <div class="absolute left-[11px] top-0 bottom-0 w-0.5 border-l-2 border-dashed border-gray-300"></div>
+                    <div class="absolute left-[3px] top-1 w-4 h-4 rounded-full bg-gray-300 border-2 border-white"></div>
+                    <div class="bg-white border border-gray-200 rounded-lg px-3 py-2 w-max text-xs text-gray-500 flex items-center shadow-sm">
+                        <span class="iconify mr-1 text-deep-blue" data-icon="mdi:bed-empty"></span>
+                        從前一晚住宿出發 (預設)
+                    </div>
+                </div>
+
+                <div v-for="(item, index) in filteredItinerary" :key="item.id" class="group relative"
+                     draggable="true" @dragstart="dragStart(index, $event)" @dragover.prevent @drop="dragDrop(index)">
+                    
+                    <div @click="openMap(item)"
+                         :class="['rounded-2xl p-4 shadow-sm relative z-10 cursor-pointer transition-all active:scale-95 mb-1 overflow-hidden border-l-[6px]',
+                         item.category === '航班' ? 'bg-flight-bg text-white border-aurora' : 'bg-white text-gray-800 border-deep-blue']">
+                        
+                        <button @click.stop="openEditModal(item)" class="absolute top-3 right-3 text-gray-400 hover:text-white p-2 z-20">
+                            <span class="iconify text-xl" data-icon="mdi:pencil"></span>
+                        </button>
+
+                        <div class="flex items-start">
+                            <div class="mr-3 mt-1 text-2xl">
+                                <span v-if="item.category === '航班'" class="iconify text-aurora" data-icon="mdi:airplane"></span>
+                                <span v-else-if="item.category === '住宿'" class="iconify text-orange-400" data-icon="mdi:bed"></span>
+                                <span v-else-if="item.category === '購物'" class="iconify text-pink-400" data-icon="mdi:shopping"></span>
+                                <span v-else-if="item.category === '美食'" class="iconify text-red-400" data-icon="mdi:food"></span>
+                                <span v-else class="iconify text-deep-blue" data-icon="mdi:camera"></span>
+                            </div>
+                            
+                            <div class="w-full">
+                                <h3 class="font-bold text-lg leading-tight pr-8">{{ item.name }}</h3>
+                                
+                                <div v-if="item.category === '航班'" class="mt-3 bg-white/10 rounded-xl p-3 grid grid-cols-3 gap-1 text-center text-sm border border-white/10">
+                                    <div class="text-left">
+                                        <div class="text-[10px] text-gray-400">{{ item.flight?.deptDate }}</div>
+                                        <div class="font-bold text-xl">{{ item.flight?.deptTime }}</div>
+                                        <div class="text-xs font-bold text-aurora">{{ item.flight?.from }}</div>
+                                    </div>
+                                    <div class="flex flex-col items-center justify-center">
+                                        <span class="text-[9px] opacity-60">{{ item.flight?.airline }}</span>
+                                        <span class="iconify text-xl my-1 text-gray-400" data-icon="mdi:airplane-takeoff"></span>
+                                        <span class="text-[9px] opacity-60">{{ item.flight?.number }}</span>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-[10px] text-gray-400">{{ item.flight?.arrDate }}</div>
+                                        <div class="font-bold text-xl">{{ item.flight?.arrTime }}</div>
+                                        <div class="text-xs font-bold text-aurora">{{ item.flight?.to }}</div>
+                                    </div>
+                                </div>
+
+                                <div v-else class="text-sm space-y-1 mt-2 opacity-80">
+                                    <p v-if="item.hours" class="flex items-center text-xs"><span class="iconify mr-1.5" data-icon="mdi:clock-outline"></span> {{ item.hours }}</p>
+                                    <p v-if="item.ticket" class="flex items-center text-xs font-bold text-blue-600"><span class="iconify mr-1.5" data-icon="mdi:ticket"></span> {{ item.ticket }}</p>
+                                    <div v-if="item.notes" class="mt-2 text-xs bg-gray-50 p-2 rounded text-gray-500 italic">{{ item.notes }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pl-8 py-2 relative min-h-[40px]">
+                        <div class="absolute left-[11px] top-0 bottom-0 w-0.5 border-l-2 border-dashed border-gray-300"></div>
+                        <div class="absolute left-[7px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-gray-300"></div>
+                        
+                        <div v-if="item.transport && item.transport.modes && item.transport.modes.length > 0" class="bg-ice-bg rounded-lg p-2 w-full border border-blue-100 relative z-10 shadow-sm">
+                            <div class="flex flex-wrap gap-2 items-center">
+                                <span v-for="mode in item.transport.modes" :key="mode" class="bg-white px-2 py-1 rounded text-[10px] font-bold text-deep-blue shadow-sm flex items-center">
+                                    <span class="iconify mr-1" :data-icon="mode === 'walk' ? 'mdi:walk' : mode === 'car' ? 'mdi:car' : 'mdi:bus'"></span>
+                                    {{ mode === 'walk' ? '步行' : mode === 'car' ? '開車' : (item.transport.publicType || '大眾運輸') }}
+                                    <span v-if="mode === 'public'" class="ml-1 text-orange-500">${{ item.transport.publicCost }}</span>
+                                </span>
+                            </div>
+                            <div v-if="item.transport.modes.includes('public')" class="mt-2 pt-1 border-t border-blue-100 flex justify-between text-[10px] text-gray-500">
+                                <span>上: {{ item.transport.start || '--' }}</span>
+                                <span class="iconify" data-icon="mdi:arrow-right-thin"></span>
+                                <span>下: {{ item.transport.end || '--' }}</span>
+                            </div>
+                        </div>
+                        <div v-else class="pl-2 text-[10px] text-gray-300 italic z-10 relative">未設定交通</div>
+                    </div>
+                </div>
+            </div>
+
+            <button @click="openAddModal" class="fixed bottom-6 right-6 w-14 h-14 bg-aurora text-deep-blue rounded-full shadow-float flex items-center justify-center z-50 hover:scale-110 transition">
+                <span class="iconify text-3xl" data-icon="mdi:plus"></span>
+            </button>
+        </div>
+
+        <div v-if="currentTab === 'info'" class="space-y-4 pb-20">
+            <div class="bg-deep-blue text-white p-3 rounded-xl flex justify-between items-center text-xs">
+                <span>備份/分享資料 (JSON)</span>
+                <div class="flex gap-2">
+                    <button @click="exportData" class="bg-white/20 px-2 py-1 rounded hover:bg-white/30">下載</button>
+                    <label class="bg-aurora text-deep-blue px-2 py-1 rounded cursor-pointer hover:bg-yellow-300">
+                        匯入<input type="file" @change="importData" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+                <h3 class="font-bold text-deep-blue mb-3 text-sm flex items-center"><span class="iconify mr-2 text-lg" data-icon="mdi:currency-usd"></span> 匯率換算</h3>
+                <div class="flex items-center justify-between bg-gray-50 p-3 rounded-xl border border-gray-100">
+                    <div class="text-center w-1/3">
+                        <input type="number" v-model="currency.cad" class="bg-transparent w-full text-center font-bold text-2xl outline-none border-b border-gray-300 focus:border-deep-blue" placeholder="1">
+                        <div class="text-[10px] text-gray-400 font-bold mt-1">CAD</div>
+                    </div>
+                    <span class="iconify text-2xl text-gray-300" data-icon="mdi:arrow-right"></span>
+                    <div class="text-center w-1/3">
+                        <div class="font-bold text-2xl text-deep-blue h-9">{{ (currency.cad * 23.5).toFixed(0) }}</div>
+                        <div class="text-[10px] text-gray-400 font-bold mt-1">TWD</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+                <h3 class="font-bold text-deep-blue mb-3 text-sm flex items-center"><span class="iconify mr-2 text-lg" data-icon="mdi:bed"></span> 當前住宿</h3>
+                <div v-if="currentHotel" class="bg-orange-50 border border-orange-100 p-4 rounded-xl">
+                    <div class="font-bold text-orange-800 text-lg">{{ currentHotel.name }}</div>
+                    <div class="text-xs text-orange-600 mt-1 mb-2">{{ currentHotel.info }}</div>
+                    <button @click="openMap({name: currentHotel.name})" class="bg-white text-orange-500 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm inline-flex items-center">
+                        <span class="iconify mr-1" data-icon="mdi:navigation"></span> 導航
+                    </button>
+                </div>
+                <div v-else class="text-center py-4 text-gray-400 text-xs italic">無當日住宿資料</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-4 rounded-2xl shadow-sm cursor-pointer" @click="openLink('Rent Car')">
+                    <div class="text-blue-500 mb-2"><span class="iconify text-2xl" data-icon="mdi:car-key"></span></div>
+                    <div class="font-bold text-sm">租車資訊</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-red-50">
+                    <div class="text-red-500 mb-2"><span class="iconify text-2xl" data-icon="mdi:hospital-box"></span></div>
+                    <div class="font-bold text-sm text-red-600">緊急醫療: 911</div>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'shopping'" class="pb-20">
+            <div class="mb-6">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3 ml-1">辦公室分享推薦</h3>
+                <div class="flex gap-3 overflow-x-auto pb-2 hide-scroll">
+                    <div v-for="(item, i) in officeGifts" :key="i" class="min-w-[100px] bg-white p-3 rounded-xl shadow-sm text-center border border-gray-100">
+                        <div class="h-12 bg-ice-bg rounded-lg mb-2 flex items-center justify-center text-2xl"><span class="iconify" :data-icon="item.icon"></span></div>
+                        <div class="font-bold text-xs text-gray-700">{{ item.name }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3 ml-1">我的購買清單</h3>
+            <div class="grid grid-cols-2 gap-3">
+                <div v-for="(item, idx) in db.shopping" :key="idx" class="bg-white p-3 rounded-xl shadow-sm relative group">
+                    <button @click="deleteShopping(idx)" class="absolute top-2 right-2 bg-white rounded-full text-gray-300 hover:text-red-500 shadow-sm z-10 w-6 h-6 flex items-center justify-center"><span class="iconify" data-icon="mdi:close"></span></button>
+                    <div class="aspect-square bg-gray-50 rounded-lg mb-2 overflow-hidden flex items-center justify-center border border-gray-100">
+                        <img v-if="item.image" :src="item.image" class="w-full h-full object-cover">
+                        <span v-else class="iconify text-3xl text-gray-300" data-icon="mdi:image-plus"></span>
+                    </div>
+                    <div class="font-bold text-xs text-center truncate">{{ item.name }}</div>
+                </div>
+            </div>
+            <button @click="modals.shopping = true" class="fixed bottom-6 right-6 w-14 h-14 bg-aurora text-deep-blue rounded-full shadow-float flex items-center justify-center z-50 hover:scale-110 transition">
+                <span class="iconify text-3xl" data-icon="mdi:plus"></span>
+            </button>
+        </div>
+
+        <div v-if="currentTab === 'expense'" class="pb-20">
+            <div class="bg-deep-blue rounded-2xl p-6 text-white shadow-lg mb-6 relative overflow-hidden">
+                <span class="iconify absolute -right-6 -top-6 text-[140px] opacity-10" data-icon="mdi:wallet-outline"></span>
+                <div class="text-[10px] opacity-60 mb-1 font-bold tracking-widest">TOTAL (TWD)</div>
+                <div class="text-4xl font-bold tracking-tight mb-6">${{ totalExpense.toLocaleString() }}</div>
+                <div class="flex text-xs border-t border-white/10 pt-4 opacity-80 gap-4">
+                    <div class="flex-1">現金<br><span class="font-bold">${{ expenseStats.cash.toLocaleString() }}</span></div>
+                    <div class="flex-1 border-l border-white/10 pl-4">信用卡<br><span class="font-bold">${{ expenseStats.card.toLocaleString() }}</span></div>
+                    <div class="flex-1 border-l border-white/10 pl-4">Apple Pay<br><span class="font-bold">${{ expenseStats.apple.toLocaleString() }}</span></div>
+                </div>
+            </div>
+            <div class="space-y-2">
+                <div v-for="exp in db.expenses" :key="exp.id" @click="openExpenseEdit(exp)" class="bg-white rounded-xl p-4 shadow-sm flex justify-between items-center cursor-pointer hover:bg-gray-50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-ice-bg text-deep-blue flex items-center justify-center text-lg"><span class="iconify" :data-icon="getCatIcon(exp.category)"></span></div>
+                        <div><div class="font-bold text-sm text-gray-800">{{ exp.name }}</div><div class="text-[10px] text-gray-400 mt-0.5">{{ exp.date }} · {{ exp.payment }}</div></div>
+                    </div>
+                    <div class="text-right"><div class="font-bold text-deep-blue">${{ exp.amount }}</div><div class="text-[10px] text-gray-400 font-bold bg-gray-100 px-1.5 rounded inline-block">{{ exp.currency }}</div></div>
+                </div>
+            </div>
+            <button @click="openExpenseAdd" class="fixed bottom-6 right-6 w-14 h-14 bg-aurora text-deep-blue rounded-full shadow-float flex items-center justify-center z-50 hover:scale-110 transition">
+                <span class="iconify text-3xl" data-icon="mdi:plus"></span>
+            </button>
+        </div>
+
+        <div v-if="currentTab === 'packing'" class="pb-20">
+            <div class="bg-white rounded-2xl p-5 shadow-sm mb-4">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3 flex items-center"><span class="iconify mr-1" data-icon="mdi:snowflake"></span> 極地建議</h3>
+                <div class="space-y-2">
+                    <label v-for="(item, i) in suggestedPacking" :key="'s'+i" class="flex items-center p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                        <input type="checkbox" v-model="item.checked" class="mr-3 w-4 h-4 accent-deep-blue"><span :class="['text-sm', item.checked ? 'text-gray-300 line-through' : 'text-gray-700']">{{ item.name }}</span>
+                    </label>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+                 <div class="flex items-center mb-4 border-b border-gray-100 pb-2">
+                    <input v-model="newItemName" class="flex-1 bg-transparent text-sm outline-none" placeholder="新增自訂物品...">
+                    <button @click="addPackingItem" class="text-deep-blue"><span class="iconify text-2xl" data-icon="mdi:plus-circle"></span></button>
+                </div>
+                <div class="space-y-2">
+                    <div v-for="(item, i) in db.packing" :key="'p'+i" class="flex items-center p-2 rounded-lg hover:bg-gray-50 group">
+                        <input type="checkbox" v-model="item.checked" class="mr-3 w-4 h-4 accent-deep-blue cursor-pointer">
+                        <span :class="['text-sm flex-1', item.checked ? 'text-gray-300 line-through' : 'text-gray-700']">{{ item.name }}</span>
+                        <button @click="deletePacking(i)" class="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100"><span class="iconify" data-icon="mdi:close"></span></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div v-if="modals.itinerary" class="fixed inset-0 bg-black/60 z-50 flex items-end justify-center" @click.self="modals.itinerary = false">
+        <div class="bg-white w-full max-w-[450px] rounded-t-3xl p-6 h-[85vh] overflow-y-auto flex flex-col">
+            <div class="flex justify-between items-center mb-4 pb-4 border-b">
+                <h3 class="font-bold text-xl text-deep-blue">{{ isEditMode ? '編輯行程' : '新增行程' }}</h3>
+                <button @click="modals.itinerary = false"><span class="iconify text-2xl text-gray-400" data-icon="mdi:close"></span></button>
+            </div>
+            <div class="space-y-4 flex-1">
+                <div><label class="text-xs font-bold text-gray-400 block mb-1">分類</label><select v-model="form.category" class="w-full bg-gray-50 p-3 rounded-xl outline-none text-sm font-bold text-deep-blue"><option>景點</option><option>住宿</option><option>美食</option><option>購物</option><option>航班</option><option>其他</option></select></div>
+                <div v-if="form.category === '航班'" class="bg-blue-50 p-4 rounded-xl space-y-3 border border-blue-100">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] text-gray-500 block">出發</label><input v-model="form.flight.from" class="w-full bg-white p-2 rounded text-sm mb-1"><input type="date" v-model="form.flight.deptDate" class="w-full bg-white p-2 rounded text-xs mb-1"><input type="time" v-model="form.flight.deptTime" class="w-full bg-white p-2 rounded text-sm"></div>
+                        <div><label class="text-[10px] text-gray-500 block">抵達</label><input v-model="form.flight.to" class="w-full bg-white p-2 rounded text-sm mb-1"><input type="date" v-model="form.flight.arrDate" class="w-full bg-white p-2 rounded text-xs mb-1"><input type="time" v-model="form.flight.arrTime" class="w-full bg-white p-2 rounded text-sm"></div>
+                    </div>
+                    <div class="flex gap-2"><input v-model="form.flight.airline" class="flex-1 bg-white p-2 rounded text-sm" placeholder="航空"><input v-model="form.flight.number" class="flex-1 bg-white p-2 rounded text-sm" placeholder="班號"></div>
+                </div>
+                <div v-else class="space-y-3">
+                    <input v-model="form.name" class="w-full bg-gray-50 p-3 rounded-xl outline-none font-bold text-lg" placeholder="名稱">
+                    <div class="flex gap-2"><input v-model="form.hours" class="flex-1 bg-gray-50 p-3 rounded-xl outline-none text-sm" placeholder="時間"><input v-if="form.category === '景點'" v-model="form.ticket" class="flex-1 bg-gray-50 p-3 rounded-xl outline-none text-sm" placeholder="門票"></div>
+                    <textarea v-model="form.notes" class="w-full bg-gray-50 p-3 rounded-xl outline-none text-sm h-20 resize-none" placeholder="備註..."></textarea>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <label class="text-xs font-bold text-deep-blue mb-2 block flex items-center"><span class="iconify mr-1" data-icon="mdi:map-marker-path"></span> 前往下一站的交通</label>
+                    <div class="flex gap-2 mb-3">
+                        <label v-for="mode in ['walk','car','public']" :key="mode" class="flex-1 bg-white py-2 rounded-lg text-center text-xs font-bold border border-transparent has-[:checked]:border-deep-blue has-[:checked]:bg-blue-50 cursor-pointer">
+                            <input type="checkbox" :value="mode" v-model="form.transport.modes" class="hidden"> {{ mode==='walk'?'步行':mode==='car'?'開車':'大眾' }}
+                        </label>
+                    </div>
+                    <div v-if="form.transport.modes.includes('public')" class="bg-white p-3 rounded-lg shadow-sm space-y-2 border border-blue-100">
+                        <div class="flex gap-2"><input v-model="form.transport.publicType" class="flex-1 bg-gray-50 p-2 rounded text-xs outline-none" placeholder="種類"><input type="number" v-model="form.transport.publicCost" class="w-20 bg-gray-50 p-2 rounded text-xs outline-none" placeholder="$"></div>
+                        <div class="flex items-center gap-2"><input v-model="form.transport.start" class="flex-1 bg-gray-50 p-2 rounded text-xs outline-none" placeholder="上車站"><span class="iconify text-gray-400" data-icon="mdi:arrow-right-thin"></span><input v-model="form.transport.end" class="flex-1 bg-gray-50 p-2 rounded text-xs outline-none" placeholder="下車站"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-3 mt-4 pt-4 border-t border-gray-100">
+                <button v-if="isEditMode" @click="deleteItem" class="flex-1 py-3 bg-red-50 text-red-500 font-bold rounded-xl">刪除</button>
+                <button @click="saveItem" class="flex-[2] py-3 bg-deep-blue text-white font-bold rounded-xl shadow-lg">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="modals.shopping" class="fixed inset-0 bg-black/60 z-50 flex items-end justify-center" @click.self="modals.shopping = false">
+        <div class="bg-white w-full max-w-[450px] rounded-t-3xl p-6">
+            <h3 class="font-bold mb-4">新增購物項目</h3>
+            <input v-model="newShopping.name" class="w-full bg-gray-50 p-3 rounded-xl mb-4 font-bold" placeholder="名稱">
+            <label class="block w-full h-24 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center text-gray-400 cursor-pointer">
+                <span v-if="!newShopping.image" class="text-xs">上傳圖片 (建議小圖)</span><img v-else :src="newShopping.image" class="h-full object-contain"><input type="file" class="hidden" @change="handleImage">
+            </label>
+            <button @click="addShopping" class="w-full mt-4 py-3 bg-aurora text-deep-blue font-bold rounded-xl">加入</button>
+        </div>
+    </div>
+
+    <div v-if="modals.expense" class="fixed inset-0 bg-black/60 z-50 flex items-end justify-center" @click.self="modals.expense = false">
+        <div class="bg-white w-full max-w-[450px] rounded-t-3xl p-6">
+            <h3 class="font-bold mb-4">{{ isEditMode ? '編輯花費' : '新增花費' }}</h3>
+            <div class="space-y-3 mb-6">
+                <select v-model="newExpense.category" class="w-full bg-gray-50 p-3 rounded-xl"><option>飲食</option><option>交通</option><option>購物</option><option>住宿</option><option>門票</option></select>
+                <input v-model="newExpense.name" class="w-full bg-gray-50 p-3 rounded-xl" placeholder="項目">
+                <div class="flex gap-2"><input v-model="newExpense.amount" type="number" class="flex-1 bg-gray-50 p-3 rounded-xl" placeholder="金額"><select v-model="newExpense.currency" class="w-24 bg-gray-50 p-3 rounded-xl font-bold text-center"><option>TWD</option><option>CAD</option></select></div>
+                <div class="flex gap-2 text-xs"><label class="flex-1 bg-gray-50 p-3 rounded-lg text-center border has-[:checked]:border-deep-blue cursor-pointer"><input type="radio" value="現金" v-model="newExpense.payment" class="hidden">現金</label><label class="flex-1 bg-gray-50 p-3 rounded-lg text-center border has-[:checked]:border-deep-blue cursor-pointer"><input type="radio" value="信用卡" v-model="newExpense.payment" class="hidden">刷卡</label><label class="flex-1 bg-gray-50 p-3 rounded-lg text-center border has-[:checked]:border-deep-blue cursor-pointer"><input type="radio" value="Apple Pay" v-model="newExpense.payment" class="hidden">Apple</label></div>
+            </div>
+            <div class="flex gap-3">
+                 <button v-if="isEditMode" @click="deleteExpense" class="flex-1 py-3 bg-red-50 text-red-500 font-bold rounded-xl">刪除</button>
+                 <button @click="saveExpense" class="flex-[2] py-3 bg-deep-blue text-white font-bold rounded-xl">儲存</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const { createApp, ref, computed, reactive, watch, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            // --- State ---
+            const currentTab = ref('itinerary');
+            const selectedDateIdx = ref(0);
+            const modals = reactive({ itinerary: false, shopping: false, expense: false });
+            const isEditMode = ref(false);
+            const currency = reactive({ cad: 1 });
+            
+            // Database
+            const db = ref({
+                itinerary: [
+                    { id: 1, dateStr: '2026-02-14', category: '航班', name: '前往溫哥華', flight: { from: 'TPE', to: 'YVR', deptDate: '2026-02-14', deptTime: '23:30', arrDate: '2026-02-14', arrTime: '18:10', airline: 'CI', number: '032' }, transport: { modes: [] } },
+                    { id: 2, dateStr: '2026-02-14', category: '住宿', name: 'Fairmont Hotel', hours: '15:00', transport: { modes: ['public'], publicType: 'Skytrain', publicCost: 5, start: 'YVR', end: 'City' } }
+                ],
+                shopping: [],
+                expenses: [],
+                packing: []
+            });
+
+            // LocalStorage Persistence
+            const saveData = () => localStorage.setItem('travelApp_db', JSON.stringify(db.value));
+            onMounted(() => {
+                const saved = localStorage.getItem('travelApp_db');
+                if (saved) db.value = JSON.parse(saved);
+            });
+            watch(db, saveData, { deep: true });
+
+            // Export / Import
+            const exportData = () => {
+                const blob = new Blob([JSON.stringify(db.value)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = 'travel_backup.json'; a.click();
+            };
+            const importData = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => { db.value = JSON.parse(e.target.result); alert('資料已匯入'); };
+                reader.readAsText(file);
+            };
+
+            // Definitions
+            const tabs = [
+                { id: 'itinerary', name: '行程', icon: 'mdi:map-marker-path' },
+                { id: 'info', name: '資訊', icon: 'mdi:information-variant' },
+                { id: 'shopping', name: '購物', icon: 'mdi:shopping-outline' },
+                { id: 'expense', name: '花費', icon: 'mdi:currency-usd' },
+                { id: 'packing', name: '物品', icon: 'mdi:bag-suitcase' }
+            ];
+
+            const generateDates = () => {
+                const d = [], start = new Date('2026-01-01'), end = new Date('2027-12-31'), days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+                for (let cur = start; cur <= end; cur.setDate(cur.getDate()+1)) d.push({ dateStr: cur.toISOString().split('T')[0], year: cur.getFullYear(), month: cur.getMonth()+1, day: cur.getDate(), week: days[cur.getDay()] });
+                return d;
+            };
+            const dateRange = ref(generateDates());
+            const suggestedPacking = ref([{ name: '極地外套', checked: false }, { name: '暖暖包', checked: false }]);
+            const officeGifts = [{ name: '楓糖餅', icon: 'mdi:cookie' }, { name: '冰酒巧克', icon: 'mdi:candy' }];
+
+            // Forms
+            const form = ref({ flight: {}, transport: { modes: [] } });
+            const newShopping = ref({ name: '', image: null });
+            const newExpense = ref({ category: '飲食', payment: '現金', currency: 'CAD' });
+            const newItemName = ref('');
+
+            // Computed
+            const filteredItinerary = computed(() => {
+                const target = dateRange.value[selectedDateIdx.value].dateStr;
+                return db.value.itinerary.filter(i => i.category === '航班' ? i.flight?.deptDate === target : i.dateStr === target);
+            });
+            
+            const weather = computed(() => {
+                const loc = filteredItinerary.value[0]?.name || '溫哥華';
+                if (loc.includes('Yellowknife') || loc.includes('黃刀')) return { location: '黃刀鎮', temp: -25, feels: -32, icon: 'wi:snow', wear: '極地裝備' };
+                if (loc.includes('TPE')) return { location: '台北', temp: 20, feels: 22, icon: 'wi:cloudy', wear: '薄外套' };
+                return { location: '溫哥華', temp: 5, feels: 2, icon: 'wi:rain', wear: '防風防水' };
+            });
+
+            const currentHotel = computed(() => {
+                const today = dateRange.value[selectedDateIdx.value].dateStr;
+                const h = db.value.itinerary.filter(i => i.category === '住宿' && i.dateStr <= today);
+                return h.length ? { name: h[h.length-1].name, info: '已入住' } : null;
+            });
+
+            const totalExpense = computed(() => db.value.expenses.reduce((s, e) => s + (e.amount * (e.currency==='CAD'?23.5:1)), 0));
+            const expenseStats = computed(() => {
+                let s = { cash:0, card:0, apple:0 };
+                db.value.expenses.forEach(e => {
+                    let v = e.amount * (e.currency==='CAD'?23.5:1);
+                    if(e.payment==='現金') s.cash+=v; else if(e.payment==='信用卡') s.card+=v; else s.apple+=v;
+                });
+                return { cash: Math.round(s.cash), card: Math.round(s.card), apple: Math.round(s.apple) };
+            });
+
+            // Methods - Itinerary
+            const openAddModal = () => { isEditMode.value = false; form.value = { category: '景點', dateStr: dateRange.value[selectedDateIdx.value].dateStr, flight: {}, transport: { modes: [], publicCost: 0 } }; modals.itinerary = true; };
+            const openEditModal = (item) => { isEditMode.value = true; form.value = JSON.parse(JSON.stringify(item)); modals.itinerary = true; };
+            const saveItem = () => {
+                if(isEditMode.value) { const idx = db.value.itinerary.findIndex(x => x.id === form.value.id); db.value.itinerary[idx] = {...form.value}; }
+                else { form.value.id = Date.now(); db.value.itinerary.push({...form.value}); }
+                modals.itinerary = false;
+            };
+            const deleteItem = () => { if(confirm('刪除?')) { db.value.itinerary = db.value.itinerary.filter(x => x.id !== form.value.id); modals.itinerary = false; } };
+
+            // Drag
+            let dragSrcEl = null;
+            const dragStart = (idx, e) => { dragSrcEl = idx; e.target.classList.add('dragging'); };
+            const dragDrop = (dropIdx) => {
+                const list = filteredItinerary.value;
+                const rA = db.value.itinerary.indexOf(list[dragSrcEl]);
+                const rB = db.value.itinerary.indexOf(list[dropIdx]);
+                [db.value.itinerary[rA], db.value.itinerary[rB]] = [db.value.itinerary[rB], db.value.itinerary[rA]];
+                document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+            };
+
+            // Common
+            const openMap = (item) => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.name)}`, '_blank');
+            const openLink = (q) => window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank');
+            const getCatIcon = (c) => ({'飲食':'mdi:food','交通':'mdi:car','購物':'mdi:shopping','住宿':'mdi:bed','門票':'mdi:ticket'}[c] || 'mdi:cash');
+
+            // Shopping
+            const handleImage = (e) => { const f = e.target.files[0]; if(f) { const r = new FileReader(); r.onload = (e) => newShopping.value.image = e.target.result; r.readAsDataURL(f); }};
+            const addShopping = () => { if(newShopping.value.name) { db.value.shopping.push({...newShopping.value}); modals.shopping=false; newShopping.value={name:'', image:null}; }};
+            const deleteShopping = (i) => db.value.shopping.splice(i, 1);
+
+            // Expense
+            const openExpenseAdd = () => { isEditMode.value = false; newExpense.value = { category: '飲食', payment: '現金', currency: 'CAD' }; modals.expense = true; };
+            const openExpenseEdit = (exp) => { isEditMode.value = true; newExpense.value = JSON.parse(JSON.stringify(exp)); modals.expense = true; };
+            const saveExpense = () => {
+                if(isEditMode.value) { const idx = db.value.expenses.findIndex(x => x.id === newExpense.value.id); db.value.expenses[idx] = {...newExpense.value}; }
+                else { db.value.expenses.push({...newExpense.value, id: Date.now(), date: dateRange.value[selectedDateIdx.value].dateStr}); }
+                modals.expense = false;
+            };
+            const deleteExpense = () => { if(confirm('刪除?')) { db.value.expenses = db.value.expenses.filter(x => x.id !== newExpense.value.id); modals.expense = false; } };
+
+            // Packing
+            const addPackingItem = () => { if(newItemName.value) { db.value.packing.push({name: newItemName.value, checked:false}); newItemName.value=''; }};
+            const deletePacking = (i) => db.value.packing.splice(i, 1);
+
+            return {
+                currentTab, tabs, dateRange, selectedDateIdx, filteredItinerary, weather, currentHotel,
+                modals, isEditMode, form, openAddModal, openEditModal, saveItem, deleteItem,
+                dragStart, dragDrop, openMap, openLink, currency, officeGifts,
+                db, newShopping, handleImage, addShopping, deleteShopping,
+                openExpenseAdd, openExpenseEdit, saveExpense, deleteExpense, newExpense, totalExpense, expenseStats, getCatIcon,
+                suggestedPacking, newItemName, addPackingItem, deletePacking,
+                exportData, importData
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
